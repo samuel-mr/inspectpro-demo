@@ -1,4 +1,4 @@
-package com.inspectpro.inspectionprofileservice
+package com.inspectpro
 
 import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.runApplication

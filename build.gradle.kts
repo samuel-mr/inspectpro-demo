@@ -39,6 +39,13 @@ dependencies {
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+
+    // Kotest – BehaviorSpec runner + assertions
+    testImplementation("io.kotest:kotest-runner-junit5:6.1.9")
+    testImplementation("io.kotest:kotest-assertions-core:6.1.9")
+    // MockK – standalone mock library (springmockk wraps it for @MockkBean)
+    testImplementation("io.mockk:mockk:1.14.2")
+    testImplementation("com.ninja-squad:springmockk:5.0.1")
 }
 
 kotlin {
