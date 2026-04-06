@@ -2,6 +2,7 @@ package com.inspectpro.inspectionprofileservice.profile
 
 import com.inspectpro.profile.domain.DisplayName
 import com.inspectpro.profile.domain.Profile
+import com.inspectpro.profile.domain.ProfileConfig
 import com.inspectpro.profile.domain.ProfileId
 import com.inspectpro.profile.domain.ProfileType
 import com.inspectpro.profile.domain.UserId
@@ -30,11 +31,11 @@ class ProfileTest : BehaviorSpec({
 
     given("a new profile") {
         val profile = newProfile()
-
+//
         then("type should be BASIC") {
             profile.type shouldBe ProfileType.BASIC
         }
-
+//
         then("display name should match the one provided") {
             profile.displayName.value shouldBe USER1
         }
@@ -43,9 +44,11 @@ class ProfileTest : BehaviorSpec({
 
     given("a BASIC profile and a credential count") {
 
+        // TODO : Pending to looking for another way more concise because the test are pretty the same
         `when`("there are 2 approved credentials") {
             val profile = newProfile()
-            val promoted = profile.tryPromoteToVerified(approvedCredentialCount = 2)
+            val promoted =
+                profile.tryPromoteToVerified(approvedCredentialCount = ProfileConfig.MIN_APPROVED_CREDENTIALS)
             then("the profile should be promoted to VERIFIED_PROFESSIONAL") {
                 promoted shouldBe true
                 profile.type shouldBe ProfileType.VERIFIED_PROFESSIONAL

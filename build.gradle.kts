@@ -40,6 +40,9 @@ dependencies {
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
+    // UUID v7
+    implementation("com.github.f4b6a3:uuid-creator:6.1.0")
+
     // Kotest – BehaviorSpec runner + assertions
     testImplementation("io.kotest:kotest-runner-junit5:6.1.9")
     testImplementation("io.kotest:kotest-assertions-core:6.1.9")

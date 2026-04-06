@@ -2,6 +2,11 @@ package com.inspectpro.profile.domain
 
 import java.time.Instant
 
+object ProfileConfig {
+    // Just to avoid magic strings
+    const val MIN_APPROVED_CREDENTIALS = 2
+}
+
 class Profile private constructor(
     val id: ProfileId,
     val userId: UserId,
@@ -13,6 +18,7 @@ class Profile private constructor(
     val type: ProfileType get() = _type
 
     companion object {
+
         fun create(id: ProfileId, userId: UserId, displayName: DisplayName): Profile =
             Profile(
                 id = id,
@@ -35,10 +41,10 @@ class Profile private constructor(
         _displayName = newName
     }
 
-   // Update VERIFIED_PROFESSIONAL if ≥2 approved credentials.
+    // Promote if ≥2 approved credentials.
     fun tryPromoteToVerified(approvedCredentialCount: Int): Boolean {
         require(approvedCredentialCount >= 0) { "Credential count cannot be negative" }
-        return if (approvedCredentialCount >= 2 && _type == ProfileType.BASIC) {
+        return if (approvedCredentialCount >= ProfileConfig.MIN_APPROVED_CREDENTIALS && _type == ProfileType.BASIC) {
             _type = ProfileType.VERIFIED_PROFESSIONAL
             true
         } else false
