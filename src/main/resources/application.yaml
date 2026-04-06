@@ -1,3 +1,25 @@
 spring:
   application:
     name: InspectPro
+
+  docker:
+    compose:
+      lifecycle-management: start_only
+
+  r2dbc:
+    url: r2dbc:postgresql://localhost:5432/inspectdb
+    username: postgres
+    password: password
+
+  #TODO: just for local dev
+  sql:
+    init:
+      mode: always
+
+logging:
+  level:
+    io:
+      r2dbc:
+        postgresql: debug
+    com.inspectpro.scheduler: debug
+    org.springframework.scheduling: DEBUG
