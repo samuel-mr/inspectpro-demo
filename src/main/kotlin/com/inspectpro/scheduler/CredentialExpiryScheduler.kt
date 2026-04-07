@@ -24,7 +24,7 @@ class CredentialExpiryScheduler(
     // @Scheduled does not support suspend – soo coroutine scope required
     private val scope = CoroutineScope(Dispatchers.Default)
 
-    @Scheduled(cron = "*/10 * * * * *", zone = "UTC")
+    @Scheduled(cron = "0 0 2 * * *", zone = "UTC")
     fun runDailyExpiryCheck() {
         scope.launch {
             val today = LocalDate.now(ZoneOffset.UTC)
