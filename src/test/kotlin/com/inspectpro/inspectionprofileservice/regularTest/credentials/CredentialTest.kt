@@ -4,152 +4,122 @@ import com.inspectpro.credential.application.CredentialService
 import com.inspectpro.credential.application.processExpiredResult
 import com.inspectpro.credential.domain.CredentialStatus
 import com.inspectpro.credential.domain.CredentialType
+import com.inspectpro.credential.domain.GracePeriod
 import com.inspectpro.credential.infra.CredentialRepository
 import com.inspectpro.credential.infra.CredentialTable
-import io.kotest.assertions.throwables.shouldThrow
+import com.inspectpro.profile.application.ProfileVerificationService
+import com.inspectpro.profile.infra.ProfileRepository
+import com.inspectpro.profile.infra.ProfileTable
 import io.kotest.core.spec.style.BehaviorSpec
-import io.kotest.matchers.should
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.types.beInstanceOf
+import io.kotest.matchers.types.shouldBeInstanceOf
+import io.mockk.clearAllMocks
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
+import org.springframework.transaction.ReactiveTransaction
+import org.springframework.transaction.reactive.TransactionCallback
+import org.springframework.transaction.reactive.TransactionalOperator
 import reactor.core.publisher.Flux
 import reactor.core.publisher.Mono
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
-/*
+
 class CredentialServiceTest : BehaviorSpec({
 
     val credentialRepository = mockk<CredentialRepository>()
-    val service = CredentialService(credentialRepository)
+    val profileRepository = mockk<ProfileRepository>()
+    val profileVerificationService = mockk<ProfileVerificationService>()
+    val txOperator = mockk<TransactionalOperator>()
+    val mockTx = mockk<ReactiveTransaction>(relaxed = true)
 
-    val today = LocalDate.of(2026, 1, 2)
+    val service = CredentialService(
+        credentialRepository, profileRepository, profileVerificationService, txOperator
+    )
 
-    Given("processExpired") {
+    val today = LocalDate.of(2025, 6, 1)
+    val gracePeriod = GracePeriod(LocalDate.of(2025, 5, 25))
 
-        When("there are no expired credentials") {
+    fun approvedCredentialRow(profileId: UUID) = CredentialTable(
+        credentialId = UUID.randomUUID(),
+        profileId = profileId,
+        type = CredentialType.HVAC_LICENSE.name,
+        issuer = "Alguien issuer",
+        licenseNumber = "LIC-001",
+        expiryDate = today.minusDays(1),
+        status = CredentialStatus.APPROVED.name,
+        createdAt = Instant.now(),
+    )
+
+    fun profileRow(profileId: UUID, type: String) = ProfileTable(
+        profileId = profileId,
+        userId = UUID.randomUUID(),
+        displayName = "Test Inspector",
+        type = type,
+    )
+
+    // This lets repository mocks inside the txOperator block be verified normally.
+    fun setupTxOperator() {
+        every { txOperator.execute<Any>(any()) } answers {
+            Flux.from(firstArg<TransactionCallback<Any>>().doInTransaction(mockTx))
+        }
+    }
+
+    afterTest { clearAllMocks() }
+
+
+    given("there are no expired credentials") {
+        beforeTest {
             every { credentialRepository.findApprovedExpiredCredentials(today) } returns Flux.empty()
+        }
 
-            Then("returns NoCredentialsToExpire") {
-                val result = service.processExpired(today)
+        `when`("processExpired is called") {
+            then("returns NoCredentialsToExpire and don't call a transaction") {
+                val result = service.processExpired(today, gracePeriod)
+
                 result shouldBe processExpiredResult.NoCredentialsToExpire
-            }
-        }
-
-        When("there are expired credentials and all succeed") {
-            val profileId1 = UUID.randomUUID()
-            val credId1 = UUID.randomUUID()
-
-            val profileId2 = UUID.randomUUID()
-            val credId2 = UUID.randomUUID()
-
-            val table1 = buildCredentialTable(credId1, profileId1)
-            val table2 = buildCredentialTable(credId2, profileId2)
-
-
-            every { credentialRepository.findApprovedExpiredCredentials(today) } returns
-                    Flux.just(table1, table2)
-
-            every { credentialRepository.updateStatus(credId1, CredentialStatus.EXPIRED.name) } returns
-                    Mono.just(1)
-            every { credentialRepository.updateStatus(credId2, CredentialStatus.EXPIRED.name) } returns
-                    Mono.just(1)
-
-            Then("returns Processed with correct counts") {
-
-                val raw_result = service.processExpired(today)
-                // Its better check the type before 'as' to have clear error message
-                raw_result should beInstanceOf<processExpiredResult.Processed>()
-                val result = raw_result as processExpiredResult.Processed
-
-                result.resume.affectedCredentials.size shouldBe 2
-                result.resume.affectedProfiles shouldBe 2
-                result.resume.affectedCredentials[0].status shouldBe CredentialStatus.EXPIRED
-                result.resume.affectedCredentials[1].status shouldBe CredentialStatus.EXPIRED
-            }
-        }
-
-        When("two credentials belong to the same profile") {
-            val profileId = UUID.randomUUID()
-            val credId1 = UUID.randomUUID()
-            val credId2 = UUID.randomUUID()
-
-            val table1 = buildCredentialTable(credId1, profileId)
-            val table2 = buildCredentialTable(credId2, profileId)
-
-            every { credentialRepository.findApprovedExpiredCredentials(today) } returns
-                    Flux.just(table1, table2)
-
-            every { credentialRepository.updateStatus(any(), any()) } returns Mono.just(1)
-
-            Then("affectedProfiles counts distinct profiles only") {
-                val raw_result = service.processExpired(today)
-                // Its better check the type before 'as' to have clear error message
-                raw_result should beInstanceOf<processExpiredResult.Processed>()
-                val result = raw_result as processExpiredResult.Processed
-
-                result.resume.affectedCredentials.size shouldBe 2
-                result.resume.affectedProfiles shouldBe 1
-                result.resume.affectedCredentials[0].status shouldBe CredentialStatus.EXPIRED
-                result.resume.affectedCredentials[1].status shouldBe CredentialStatus.EXPIRED
-            }
-        }
-
-        When("one credential fails to update (e.g. domain invariant or repo error)") {
-            val profileId1 = UUID.randomUUID()
-            val profileId2 = UUID.randomUUID()
-            val credId1 = UUID.randomUUID()
-            val credId2 = UUID.randomUUID()
-
-            val rowOk = buildCredentialTable(credId1, profileId1)
-            // internal rule: status != APPROVED → markExpired() will throw
-            val rowBad = buildCredentialTable(credId2, profileId2, status = CredentialStatus.EXPIRED.name)
-
-            every { credentialRepository.findApprovedExpiredCredentials(today) } returns
-                    Flux.just(rowOk, rowBad)
-
-            every { credentialRepository.updateStatus(any(), any()) } returns
-                    Mono.just(1)
-
-            Then("skips the failing credential and still processes the rest") {
-                val raw_result = service.processExpired(today)
-                // Its better check the type before 'as' to have clear error message
-                raw_result should beInstanceOf<processExpiredResult.Processed>()
-                val result = raw_result as processExpiredResult.Processed
-
-                result.resume.affectedCredentials.size shouldBe 1
-                result.resume.affectedProfiles shouldBe 1
-            }
-        }
-
-        When("the repository throws while fetching expired credentials") {
-            every { credentialRepository.findApprovedExpiredCredentials(today) } returns
-                    Flux.error(RuntimeException("DB down"))
-
-            Then("propagates the exception") {
-                shouldThrow<RuntimeException> {
-                    service.processExpired(today)
-                }
+                verify(exactly = 0) { txOperator.execute<Any>(any()) }
             }
         }
     }
-})*/
 
-// ── helpers ──────────────────────────────────────────────────────────────────
+    // It's just a happy path ...
+    given("an APPROVED credential + a profile downgradable") {
+        val profileId = UUID.randomUUID()
+        val credentialRow = approvedCredentialRow(profileId)
+        val profileAsBasicRow = profileRow(profileId, type = "BASIC")
 
-private fun buildCredentialTable(
-    credentialId: UUID = UUID.randomUUID(),
-    profileId: UUID = UUID.randomUUID(),
-    status: String = CredentialStatus.APPROVED.name,
-    expiryDate: LocalDate = LocalDate.of(2025, 1, 10),
-) = CredentialTable(
-    credentialId = credentialId,
-    profileId = profileId,
-    type = CredentialType.HVAC_LICENSE.name,
-    issuer = "Issuer Corp",
-    licenseNumber = "LIC-001",
-    expiryDate = expiryDate,
-    status = status,
-    createdAt = Instant.now(),
-)
+        beforeTest {
+            setupTxOperator()
+            every { credentialRepository.findApprovedExpiredCredentials(today) } returns Flux.just(credentialRow)
+            every { credentialRepository.updateStatus(credentialRow.credentialId, "EXPIRED") } returns Mono.just(1L)
+            coEvery { profileVerificationService.buildProfileTypeUpdates(any(), gracePeriod) } returns listOf(
+                profileAsBasicRow
+            )
+            every { profileRepository.saveAll(any<Iterable<ProfileTable>>()) } returns Flux.just(profileAsBasicRow)
+        }
+
+        `when`("processExpired is called") {
+            then("all internal methods must be called (happy path)") {
+                service.processExpired(today, gracePeriod)
+
+                verify(exactly = 1) { txOperator.execute<Any>(any()) }
+                verify(exactly = 1) { credentialRepository.updateStatus(credentialRow.credentialId, "EXPIRED") }
+                verify(exactly = 1) { profileRepository.saveAll(listOf(profileAsBasicRow)) }
+            }
+
+            then("returns Processed with correct internal values") {
+                val result = service.processExpired(today, gracePeriod)
+
+                result.shouldBeInstanceOf<processExpiredResult.Processed>()
+                val processed = result as processExpiredResult.Processed
+                processed.resume.affectedProfiles shouldBe listOf(profileId)
+                processed.resume.affectedCredentials shouldHaveSize 1
+            }
+        }
+    }
+})

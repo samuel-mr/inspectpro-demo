@@ -6,15 +6,6 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.UUID
 
-@JvmInline
-value class GracePeriod(val date: LocalDate) {
-    companion object{
-        fun ofDays(submittedOn: Instant, days: Long) = GracePeriod(
-            submittedOn.atZone(ZoneOffset.UTC).toLocalDate().minusDays(days)
-        )
-    }
-}
-
 /**
  * Credential aggregate root – professional certification.
  * Status flows: PENDING → APPROVED/REJECTED → EXPIRED
