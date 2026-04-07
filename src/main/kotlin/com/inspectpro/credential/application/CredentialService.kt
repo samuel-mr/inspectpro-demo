@@ -1,5 +1,6 @@
 package com.inspectpro.credential.application
 
+import com.github.f4b6a3.uuid.UuidCreator
 import com.inspectpro.credential.domain.Credential
 import com.inspectpro.credential.domain.CredentialStatus
 import com.inspectpro.credential.domain.CredentialType
@@ -10,6 +11,7 @@ import com.inspectpro.profile.application.ProfileVerificationService
 import com.inspectpro.profile.domain.ProfileId
 import com.inspectpro.profile.infra.ProfileRepository
 import com.inspectpro.profile.infra.ProfileTable
+import kotlinx.coroutines.reactive.awaitFirstOrNull
 import kotlinx.coroutines.reactive.awaitSingle
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -18,6 +20,12 @@ import org.springframework.transaction.reactive.executeAndAwait
 import java.time.LocalDate
 import java.util.UUID
 import kotlin.collections.mutableSetOf
+import kotlin.text.insert
+
+sealed interface SubmitCredentialResult {
+    data class Success(val credential: CredentialTable) : SubmitCredentialResult
+    data class ValidationError(val message: String) : SubmitCredentialResult
+}
 
 data class ExpiryPlan(
     val affectedProfileIds: List<UUID>,
@@ -34,6 +42,12 @@ sealed interface processExpiredResult {
     object NoCredentialsToExpire : processExpiredResult
     object InfraError : processExpiredResult
     data class Processed(val resume: ProcessedItem) : processExpiredResult
+}
+
+sealed interface GetCredentialResult {
+    data class Success(val credential: CredentialTable) : GetCredentialResult
+    data object NotFound : GetCredentialResult
+    data object AccessDenied : GetCredentialResult
 }
 
 @Service
@@ -74,7 +88,6 @@ class CredentialService(
             )
         )
     }
-
 
     private suspend fun buildProfileAndCredentialToExpire(today: LocalDate, gracePeriod: GracePeriod): ExpiryPlan? {
         val expiredTables = credentialRepository
@@ -120,6 +133,43 @@ class CredentialService(
             .collectList()
             .awaitSingle()
             .map { it.toDomain() }
+
+    suspend fun list(profileId: UUID): List<CredentialTable> =
+        credentialRepository.findByProfileId(profileId).collectList().awaitSingle()
+
+    suspend fun getById(id: UUID, profileId: UUID): GetCredentialResult {
+        val credential = credentialRepository.findById(id).awaitFirstOrNull()
+            ?: return GetCredentialResult.NotFound
+        if (credential.profileId != profileId) return GetCredentialResult.AccessDenied
+        return GetCredentialResult.Success(credential)
+    }
+
+    suspend fun submit(
+        profileId: UUID,
+        type: String,
+        issuer: String,
+        licenseNumber: String,
+        expiryDate: LocalDate,
+    ): SubmitCredentialResult {
+        val credential = try {
+            // ... just to check internal validations
+            Credential.create(
+                id = UuidCreator.getTimeOrderedEpoch(),
+                profileId = ProfileId(profileId),
+                type = CredentialType.valueOf(type.uppercase()),
+                issuer = issuer,
+                licenseNumber = licenseNumber,
+                expiryDate = expiryDate,
+            )
+        } catch (e: IllegalArgumentException) {
+            return SubmitCredentialResult.ValidationError(e.message ?: "Invalid credential")
+        }
+
+        val table = credential.toTable()
+        val saved = credentialRepository.save( table  ).awaitSingle()
+
+        return SubmitCredentialResult.Success(saved)
+    }
 }
 
 fun CredentialTable.toDomain(): Credential = Credential.reconstruct(
@@ -130,5 +180,16 @@ fun CredentialTable.toDomain(): Credential = Credential.reconstruct(
     licenseNumber = licenseNumber,
     expiryDate = expiryDate,
     status = CredentialStatus.valueOf(status),
+    createdAt = createdAt,
+)
+
+fun Credential.toTable(): CredentialTable = CredentialTable(
+    credentialId = id,
+    profileId = profileId.value,
+    type = type.name,
+    issuer = issuer,
+    licenseNumber = licenseNumber,
+    expiryDate = expiryDate,
+    status = status.name,
     createdAt = createdAt,
 )

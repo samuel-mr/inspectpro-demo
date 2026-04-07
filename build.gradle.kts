@@ -56,6 +56,9 @@ dependencies {
     // MockK – standalone mock library (springmockk wraps it for @MockkBean)
     testImplementation("io.mockk:mockk:1.14.2")
     testImplementation("com.ninja-squad:springmockk:5.0.1")
+
+    // Swagger / OpenAPI
+    implementation("org.springdoc:springdoc-openapi-starter-webflux-ui:3.0.2")
 }
 
 kotlin {
