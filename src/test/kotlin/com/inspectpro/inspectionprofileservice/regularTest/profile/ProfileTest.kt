@@ -1,4 +1,4 @@
-package com.inspectpro.inspectionprofileservice.profile
+package com.inspectpro.inspectionprofileservice.regularTest.profile
 
 import com.inspectpro.profile.domain.DisplayName
 import com.inspectpro.profile.domain.Profile

@@ -1,6 +1,8 @@
 package com.inspectpro.profile.domain
 
+import com.inspectpro.credential.domain.GracePeriod
 import java.time.Instant
+import java.time.LocalDate
 
 object ProfileConfig {
     // Just to avoid magic strings
@@ -50,7 +52,11 @@ class Profile private constructor(
         } else false
     }
 
-    fun downgradeIfEligible(approvedCount: Int, pendingCount: Int): Boolean {
+    // Downgrade to BASIC if no approved or pending credentials remain
+    fun downgradeIfEligible(
+        approvedCount: Int,
+        pendingCount: Int,
+    ): Boolean {
         return if (_type == ProfileType.VERIFIED_PROFESSIONAL && approvedCount == 0 && pendingCount == 0) {
             _type = ProfileType.BASIC
             true
@@ -58,3 +64,5 @@ class Profile private constructor(
     }
 
 }
+
+data class PendingInfoToDowngrade(val create: Instant)

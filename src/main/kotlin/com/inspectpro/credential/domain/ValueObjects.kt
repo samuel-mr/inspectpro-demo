@@ -12,6 +12,7 @@ enum class CredentialType {
 }
 
 enum class CredentialStatus {
+    // TODO: a Renewal is represented by
     PENDING,
     APPROVED,
     REJECTED,

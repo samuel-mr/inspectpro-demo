@@ -4,6 +4,10 @@ import java.util.UUID
 
 @JvmInline
 value class ProfileId(val value: UUID) {
+    companion object {
+        fun of(uuid: UUID): ProfileId = ProfileId(uuid)
+    }
+
     override fun toString() = value.toString()
 }
 
@@ -25,6 +29,10 @@ value class DisplayName private constructor(val value: String) {
 
 @JvmInline
 value class UserId(val value: UUID) {
+    companion object {
+        fun of(uuid: UUID): UserId = UserId(uuid)
+    }
+
     override fun toString() = value.toString()
 }
 

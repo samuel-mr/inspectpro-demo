@@ -1,4 +1,4 @@
-package com.inspectpro.inspectionprofileservice.profile
+package com.inspectpro.inspectionprofileservice.regularTest.profile
 
 import com.inspectpro.profile.domain.DisplayName
 import io.kotest.assertions.throwables.shouldThrow

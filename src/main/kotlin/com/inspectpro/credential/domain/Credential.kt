@@ -3,7 +3,17 @@ package com.inspectpro.credential.domain
 import com.inspectpro.profile.domain.ProfileId
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.UUID
+
+@JvmInline
+value class GracePeriod(val date: LocalDate) {
+    companion object{
+        fun ofDays(submittedOn: Instant, days: Long) = GracePeriod(
+            submittedOn.atZone(ZoneOffset.UTC).toLocalDate().minusDays(days)
+        )
+    }
+}
 
 /**
  * Credential aggregate root – professional certification.
@@ -33,7 +43,16 @@ class Credential private constructor(
             require(issuer.isNotBlank()) { "Issuer must not be blank" }
             require(licenseNumber.isNotBlank()) { "License number must not be blank" }
             require(expiryDate.isAfter(LocalDate.now())) { "Expiry date must be in the future" }
-            return Credential(id, profileId, type, issuer, licenseNumber, expiryDate, CredentialStatus.PENDING, Instant.now())
+            return Credential(
+                id,
+                profileId,
+                type,
+                issuer,
+                licenseNumber,
+                expiryDate,
+                CredentialStatus.PENDING,
+                Instant.now()
+            )
         }
 
         fun reconstruct(
